@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101318">
+  <title>Личные финансы</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#12161d"></rect>
+          <path d="M7 24h18" stroke="#5c6574" stroke-width="2" stroke-linecap="round"></path>
+          <rect x="7" y="14" width="4.5" height="10" rx="1.2" fill="#ff7a70"></rect>
+          <rect x="13.8" y="7" width="4.5" height="17" rx="1.2" fill="#3ecf8e"></rect>
+          <rect x="20.6" y="11" width="4.5" height="13" rx="1.2" fill="#d7c4a3"></rect>
+        </svg>
+        <div>
+          <strong>Личные финансы</strong>
+          <span>Кабинет на этом устройстве</span>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Разделы">
+        <button type="button" data-view="overview" class="is-active">Обзор</button>
+        <button type="button" data-view="operations">Операции <span id="op-count" class="count"></span></button>
+        <button type="button" data-view="analytics">Аналитика</button>
+        <button type="button" data-view="data">Данные</button>
+      </nav>
+      <p class="side-note">Суммы остаются в браузере. Из сети запрашивается только курс доллара.</p>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="rate-box">
+          <div class="rate-line">
+            <span class="rate-label">USD/RUB</span>
+            <strong id="rate-value">—</strong>
+            <button type="button" id="rate-refresh" class="btn btn-ghost">Обновить курс</button>
+          </div>
+          <p id="rate-meta" class="muted">Курс Банка России</p>
+        </div>
+        <div class="top-actions">
+          <label class="currency-setting">Ориентир
+            <select id="display-currency" aria-label="Валюта ориентировочного пересчёта">
+              <option value="RUB">в рублях</option>
+              <option value="USD">в долларах</option>
+            </select>
+          </label>
+          <div class="action-row">
+            <button type="button" class="btn btn-income" data-quick="income">Доход</button>
+            <button type="button" class="btn btn-expense" data-quick="expense">Расход</button>
+            <button type="button" class="btn btn-primary" data-quick="any">Добавить операцию</button>
+          </div>
+          <p id="save-status" class="save-status">Данные хранятся в браузере</p>
+        </div>
+      </header>
+
+      <div id="app-banner" class="banner banner-error" hidden></div>
+      <div id="rate-banner" class="banner" hidden role="status"></div>
+
+      <main>
+        <section id="view-overview" class="view">
+          <div id="overview-kpis" class="kpi-grid"></div>
+          <p class="note">Прямая правка ячейки меняет текущий остаток и не создаёт запись в истории. Новая операция сама увеличивает или уменьшает выбранную категорию. Рубли и доллары хранятся в разных колонках и не переписываются при обновлении курса.</p>
+
+          <article class="card tone-expense">
+            <header class="card-head">
+              <div>
+                <h2>Расходы</h2>
+                <p>Отметьте «Инвестиция» у статей, которые нужно учитывать в доле инвестиций.</p>
+              </div>
+              <button type="button" class="btn btn-expense" data-quick="expense">Быстрый расход</button>
+            </header>
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">Расходы: статья, сумма в рублях и сумма в долларах</caption>
+                <thead>
+                  <tr>
+                    <th>Статья расходов</th>
+                    <th class="num">Сумма в ₽</th>
+                    <th class="num">Сумма в $</th>
+                    <th class="act"><span class="sr-only">Действия</span></th>
+                  </tr>
+                </thead>
+                <tbody id="rows-expenses"></tbody>
+                <tfoot id="foot-expenses"></tfoot>
+              </table>
+            </div>
+            <form class="composer" data-composer="expenses" autocomplete="off">
+              <input name="name" type="text" maxlength="80" placeholder="Новая статья" aria-label="Новая статья расходов" required>
+              <input name="amountRub" type="text" inputmode="decimal" placeholder="Сумма в ₽" aria-label="Сумма новой статьи в рублях">
+              <input name="amountUsd" type="text" inputmode="decimal" placeholder="Сумма в $" aria-label="Сумма новой статьи в долларах">
+              <button type="submit" class="btn btn-primary">Добавить</button>
+            </form>
+            <p class="form-error" id="error-expenses"></p>
+          </article>
+
+          <div class="split">
+            <article class="card tone-income">
+              <header class="card-head">
+                <div>
+                  <h2>Доходы</h2>
+                  <p>Можно добавить любое число источников и поступлений.</p>
+                </div>
+                <button type="button" class="btn btn-income" data-quick="income">Быстрый доход</button>
+              </header>
+              <div class="table-wrap">
+                <table>
+                  <caption class="sr-only">Доходы: источник, сумма в рублях и сумма в долларах</caption>
+                  <thead>
+                    <tr>
+                      <th>Источник дохода</th>
+                      <th class="num">Сумма в ₽</th>
+                      <th class="num">Сумма в $</th>
+                      <th class="act"><span class="sr-only">Действия</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="rows-income"></tbody>
+                  <tfoot id="foot-income"></tfoot>
+                </table>
+              </div>
+              <form class="composer" data-composer="income" autocomplete="off">
+                <input name="name" type="text" maxlength="80" placeholder="Новый источник" aria-label="Новый источник дохода" required>
+                <input name="amountRub" type="text" inputmode="decimal" placeholder="Сумма в ₽" aria-label="Сумма нового дохода в рублях">
+                <input name="amountUsd" type="text" inputmode="decimal" placeholder="Сумма в $" aria-label="Сумма нового дохода в долларах">
+                <button type="submit" class="btn btn-primary">Добавить</button>
+              </form>
+              <p class="form-error" id="error-income"></p>
+            </article>
+
+            <article class="card tone-asset">
+              <header class="card-head">
+                <div>
+                  <h2>Накопления и активы</h2>
+                  <p>Пополнение и снятие меняют только актив, не доход и не расход.</p>
+                </div>
+                <button type="button" class="btn btn-ghost" data-quick="savings_in">Пополнить</button>
+              </header>
+              <div class="table-wrap">
+                <table>
+                  <caption class="sr-only">Накопления и активы: название, сумма в рублях и сумма в долларах</caption>
+                  <thead>
+                    <tr>
+                      <th>Актив</th>
+                      <th class="num">Сумма в ₽</th>
+                      <th class="num">Сумма в $</th>
+                      <th class="act"><span class="sr-only">Действия</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="rows-assets"></tbody>
+                  <tfoot id="foot-assets"></tfoot>
+                </table>
+              </div>
+              <form class="composer" data-composer="assets" autocomplete="off">
+                <input name="name" type="text" maxlength="80" placeholder="Новый актив" aria-label="Новый актив" required>
+                <input name="amountRub" type="text" inputmode="decimal" placeholder="Сумма в ₽" aria-label="Сумма нового актива в рублях">
+                <input name="amountUsd" type="text" inputmode="decimal" placeholder="Сумма в $" aria-label="Сумма нового актива в долларах">
+                <button type="submit" class="btn btn-primary">Добавить</button>
+              </form>
+              <p class="form-error" id="error-assets"></p>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-operations" class="view" hidden>
+          <header class="view-head">
+            <div>
+              <h2>Операции</h2>
+              <p>История хранится отдельно от стартовых сумм. Перевод между своими активами не создаёт доход или расход.</p>
+            </div>
+            <button type="button" class="btn btn-primary" data-quick="any">Добавить операцию</button>
+          </header>
+          <div class="filters">
+            <input id="op-search" type="search" placeholder="Поиск по категории, комментарию или сумме" aria-label="Поиск операций">
+            <select id="op-type-filter" aria-label="Тип операции">
+              <option value="all">Все типы</option>
+              <option value="income">Доход</option>
+              <option value="expense">Расход</option>
+              <option value="savings_in">Пополнение накоплений</option>
+              <option value="savings_out">Снятие накоплений</option>
+            </select>
+            <select id="op-currency-filter" aria-label="Валюта операции">
+              <option value="all">Все валюты</option>
+              <option value="RUB">Рубли</option>
+              <option value="USD">Доллары</option>
+            </select>
+            <select id="op-category-filter" aria-label="Категория операции"></select>
+            <div class="date-range">
+              <label>С <input id="op-from" type="date" aria-label="Дата начала"></label>
+              <label>По <input id="op-to" type="date" aria-label="Дата окончания"></label>
+            </div>
+          </div>
+          <p id="op-summary" class="note"></p>
+          <div class="card">
+            <div class="table-wrap">
+              <table class="ops-table">
+                <thead>
+                  <tr>
+                    <th><button type="button" data-sort="date">Дата</button></th>
+                    <th>Тип</th>
+                    <th>Категория</th>
+                    <th>Комментарий</th>
+                    <th>Валюта</th>
+                    <th><button type="button" data-sort="amount">Сумма</button></th>
+                    <th>Курс</th>
+                    <th><span class="sr-only">Действия</span></th>
+                  </tr>
+                </thead>
+                <tbody id="op-rows"></tbody>
+              </table>
+            </div>
+            <p id="op-empty" class="chart-empty" hidden></p>
+          </div>
+        </section>
+
+        <section id="view-analytics" class="view" hidden>
+          <header class="view-head">
+            <div>
+              <h2>Аналитика</h2>
+              <p>Текущие суммы берутся из таблиц. Динамика и изменение накоплений считаются по операциям выбранного периода.</p>
+            </div>
+            <div class="filters">
+              <label>Год <select id="filter-year" aria-label="Год аналитики"></select></label>
+              <label>Месяц
+                <select id="filter-month" aria-label="Месяц аналитики">
+                  <option value="all">Весь год</option>
+                  <option value="1">Январь</option>
+                  <option value="2">Февраль</option>
+                  <option value="3">Март</option>
+                  <option value="4">Апрель</option>
+                  <option value="5">Май</option>
+                  <option value="6">Июнь</option>
+                  <option value="7">Июль</option>
+                  <option value="8">Август</option>
+                  <option value="9">Сентябрь</option>
+                  <option value="10">Октябрь</option>
+                  <option value="11">Ноябрь</option>
+                  <option value="12">Декабрь</option>
+                </select>
+              </label>
+              <label>Графики
+                <select id="filter-chart-mode" aria-label="Режим графиков">
+                  <option value="NATIVE_RUB">Только рубли</option>
+                  <option value="NATIVE_USD">Только доллары</option>
+                  <option value="APPROX_RUB">Ориентир в рублях</option>
+                  <option value="APPROX_USD">Ориентир в долларах</option>
+                </select>
+              </label>
+            </div>
+          </header>
+
+          <h3 class="group-title">Сейчас по таблицам</h3>
+          <div id="analytics-now" class="kpi-grid"></div>
+          <h3 class="group-title" id="period-heading">За выбранный период</h3>
+          <div id="analytics-period" class="kpi-grid"></div>
+
+          <div class="chart-grid">
+            <article class="card chart-card">
+              <h3>Доходы и расходы по месяцам</h3>
+              <div id="chart-flow" class="chart"></div>
+              <p id="note-flow" class="chart-note"></p>
+            </article>
+            <article class="card chart-card">
+              <div class="card-head">
+                <h3>Структура расходов</h3>
+                <div class="segmented" role="group" aria-label="Источник структуры расходов">
+                  <button type="button" data-structure="balances" class="is-active" aria-pressed="true">Текущие суммы</button>
+                  <button type="button" data-structure="operations" aria-pressed="false">Операции за период</button>
+                </div>
+              </div>
+              <div id="chart-structure" class="chart"></div>
+              <p id="note-structure" class="chart-note"></p>
+            </article>
+            <article class="card chart-card">
+              <h3>Динамика накоплений</h3>
+              <div id="chart-savings" class="chart"></div>
+              <p id="note-savings" class="chart-note"></p>
+            </article>
+            <article class="card chart-card">
+              <h3>Распределение активов</h3>
+              <div id="chart-assets" class="chart"></div>
+              <p id="note-assets" class="chart-note"></p>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-data" class="view" hidden>
+          <header class="view-head">
+            <div>
+              <h2>Данные</h2>
+              <p id="data-summary"></p>
+            </div>
+          </header>
+          <div class="data-grid">
+            <article class="card">
+              <h3>Валюта ориентира</h3>
+              <p>Колонки рублей и долларов не меняются. Ориентир только складывает их по текущему курсу для общей оценки.</p>
+              <label class="currency-setting">Показывать ориентир
+                <select id="data-currency" aria-label="Валюта ориентира в настройках">
+                  <option value="RUB">в рублях</option>
+                  <option value="USD">в долларах</option>
+                </select>
+              </label>
+            </article>
+            <article class="card">
+              <h3>Резервная копия</h3>
+              <p>JSON содержит категории, операции и последний курс. При загрузке история не проводится повторно, поэтому суммы не задваиваются.</p>
+              <div class="action-row">
+                <button type="button" id="export-json" class="btn btn-primary">Скачать JSON</button>
+                <button type="button" id="import-button" class="btn">Импорт JSON</button>
+                <input id="import-file" type="file" accept="application/json,.json" hidden>
+              </div>
+            </article>
+            <article class="card">
+              <h3>Excel</h3>
+              <p>CSV в кодировке UTF-8 с разделителем «;». Его открывает Excel на русской системе.</p>
+              <div class="action-row">
+                <button type="button" id="export-ops" class="btn">Операции CSV</button>
+                <button type="button" id="export-report" class="btn">Отчёт CSV</button>
+              </div>
+            </article>
+            <article class="card danger-card">
+              <h3>Удаление</h3>
+              <p>Сотрутся категории и операции на этом устройстве. Курс доллара останется. Перед удалением лучше скачать JSON.</p>
+              <button type="button" id="reset-data" class="btn btn-danger">Удалить все данные</button>
+            </article>
+          </div>
+          <p class="note">Курс запрашивается у публичного зеркала Банка России: cbr-xml-daily.ru. Если сеть недоступна, кабинет продолжает работать с последним сохранённым курсом и не трогает ваши суммы.</p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="op-modal" class="modal" hidden>
+    <form class="modal-card" id="op-form" autocomplete="off">
+      <h3 id="op-title">Новая операция</h3>
+      <div class="form-grid">
+        <label>Дата <input id="op-date" type="date" required></label>
+        <label>Тип
+          <select id="op-type">
+            <option value="expense">Расход</option>
+            <option value="income">Доход</option>
+            <option value="savings_in">Пополнение накоплений</option>
+            <option value="savings_out">Снятие накоплений</option>
+          </select>
+        </label>
+        <label class="span-2">Категория <select id="op-category"></select></label>
+        <label class="span-2" id="op-new-wrap" hidden>Название новой категории
+          <input id="op-new-name" type="text" maxlength="80">
+        </label>
+        <label class="span-2">Комментарий
+          <input id="op-comment" type="text" maxlength="300" placeholder="Необязательно">
+        </label>
+        <label>Валюта
+          <select id="op-currency">
+            <option value="RUB">Рубли, ₽</option>
+            <option value="USD">Доллары, $</option>
+          </select>
+        </label>
+        <label>Сумма <input id="op-amount" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <label class="span-2">Курс USD/RUB на момент операции
+          <input id="op-rate" type="text" inputmode="decimal" placeholder="Можно оставить пустым">
+        </label>
+      </div>
+      <p class="hint" id="op-hint"></p>
+      <p class="form-error" id="op-error"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="op-cancel">Отмена</button>
+        <button type="submit" class="btn btn-primary" id="op-submit">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="confirm" class="modal" hidden>
+    <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text"></p>
+      <label class="check" id="confirm-check-wrap" hidden>
+        <input type="checkbox" id="confirm-check">
+        <span id="confirm-check-label"></span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="confirm-cancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
