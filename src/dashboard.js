@@ -9,6 +9,7 @@ import {
   formatShare,
   formatSigned,
   parseMoney,
+  roundMoney,
   plural,
   todayISO
 } from './lib/money.js';
@@ -23,7 +24,6 @@ import {
   balanceSlices,
   convertedSlices,
   createEmptyState,
-  createSeedState,
   deleteCategory,
   deleteOperation,
   filterOperations,
@@ -144,11 +144,49 @@ function signedPair(totals) {
   return `${formatSigned(totals.rub)} ₽ · ${formatSigned(totals.usd)} $`;
 }
 
-function approxLine(totals) {
+function rubToUsd(amountRub) {
+  const rate = state.rate?.rubPerUsd;
+  if (amountRub == null || !rate) return null;
+  return roundMoney(Number(amountRub) / rate);
+}
+
+function usdCellText(amountRub) {
+  const value = rubToUsd(amountRub);
+  return value == null ? '—' : formatNumber(value);
+}
+
+function tableMoney(totals, signed = false) {
+  const format = signed ? formatSigned : formatNumber;
+  const usd = rubToUsd(totals.rub);
+  const usdText = usd == null ? '—' : `${format(usd)} $`;
+  return `${format(totals.rub)} ₽ · ${usdText}`;
+}
+
+function ratePhrase() {
+  const rate = state.rate?.rubPerUsd;
+  if (!rate) return '';
+  const date = state.rate.rateDate || state.rate.cbrDate;
+  const when = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? ` на ${formatDate(date)}` : '';
+  return `Курс ${formatRate(rate)} ₽ за 1 $${when}`;
+}
+
+function shownApprox(totals) {
+  const rate = state.rate?.rubPerUsd;
   const target = displayCurrency();
-  const value = approximateTotal(totals, state.rate?.rubPerUsd, target);
+  const other = target === 'USD' ? (totals.rub || 0) : (totals.usd || 0);
+  const shown = rate && !other ? (target === 'USD' ? 'RUB' : 'USD') : target;
+  return {
+    value: approximateTotal(totals, rate, shown),
+    unit: shown === 'USD' ? '$' : '₽'
+  };
+}
+
+function approxLine(totals) {
+  const phrase = ratePhrase();
+  const { value, unit } = shownApprox(totals);
   if (value == null) return 'Ориентир недоступен без курса';
-  return `Ориентир ${formatSigned(value)} ${target === 'USD' ? '$' : '₽'}`;
+  const text = `Ориентир ${formatSigned(value)} ${unit}`;
+  return phrase ? `${text} · ${phrase}` : text;
 }
 
 function signOf(totals) {
@@ -199,17 +237,17 @@ function shareText(part, whole) {
 function renderKpis() {
   const metrics = snapshot(state.data);
   mountKpis($('overview-kpis'), [
-    { title: 'Доходы', tone: 'income', main: moneyPair(metrics.income), extra: approxLine(metrics.income), tip: 'Сумма источников в таблице «Доходы». Рубли и доллары не складываются в одну колонку.' },
-    { title: 'Расходы', tone: 'expense', main: moneyPair(metrics.expenses), extra: approxLine(metrics.expenses), tip: 'Сумма статей в таблице «Расходы».' },
-    { title: 'Разница', tone: 'balance', main: signedPair(metrics.balance), extra: approxLine(metrics.balance), sign: signOf(metrics.balance), tip: 'Доходы минус расходы, отдельно в каждой валюте. Отрицательное значение означает, что расходы больше доходов.' },
-    { title: 'Накопления', tone: 'asset', main: moneyPair(metrics.assets), extra: approxLine(metrics.assets), tip: 'Сумма активов в таблице «Накопления и активы».' }
+    { title: 'Доходы', tone: 'income', main: tableMoney(metrics.income), extra: ratePhrase() || 'Курс ещё не получен', tip: 'Доллары в таблице равны рублям, делённым на текущий курс.' },
+    { title: 'Расходы', tone: 'expense', main: tableMoney(metrics.expenses), extra: ratePhrase() || 'Курс ещё не получен', tip: 'Доллары в таблице равны рублям, делённым на текущий курс.' },
+    { title: 'Разница', tone: 'balance', main: tableMoney(metrics.balance, true), extra: ratePhrase() || 'Курс ещё не получен', sign: signOf(metrics.balance), tip: 'Доходы минус расходы. Доллары пересчитаны из рублёвой разницы.' },
+    { title: 'Накопления', tone: 'asset', main: tableMoney(metrics.assets), extra: ratePhrase() || 'Курс ещё не получен', tip: 'Доллары в таблице равны рублям, делённым на текущий курс.' }
   ]);
 
   mountKpis($('analytics-now'), [
-    { title: 'Общий доход', tone: 'income', main: moneyPair(metrics.income), extra: approxLine(metrics.income), tip: 'Текущая сумма раздела «Доходы», а не выборка операций за месяц.' },
-    { title: 'Общие расходы', tone: 'expense', main: moneyPair(metrics.expenses), extra: approxLine(metrics.expenses), tip: 'Текущая сумма раздела «Расходы».' },
-    { title: 'Разница', tone: 'balance', main: signedPair(metrics.balance), extra: approxLine(metrics.balance), sign: signOf(metrics.balance), tip: 'Текущие доходы минус текущие расходы в каждой валюте.' },
-    { title: 'Общая сумма накоплений', tone: 'asset', main: moneyPair(metrics.assets), extra: approxLine(metrics.assets), tip: 'Текущая сумма активов. Ручная правка таблицы меняет этот остаток без новой операции.' },
+    { title: 'Общий доход', tone: 'income', main: tableMoney(metrics.income), extra: ratePhrase() || 'Курс ещё не получен', tip: 'Текущая сумма раздела «Доходы». Доллары равны рублям, делённым на курс.' },
+    { title: 'Общие расходы', tone: 'expense', main: tableMoney(metrics.expenses), extra: ratePhrase() || 'Курс ещё не получен', tip: 'Текущая сумма раздела «Расходы». Доллары равны рублям, делённым на курс.' },
+    { title: 'Разница', tone: 'balance', main: tableMoney(metrics.balance, true), extra: ratePhrase() || 'Курс ещё не получен', sign: signOf(metrics.balance), tip: 'Текущие доходы минус текущие расходы. Доллары пересчитаны из рублёвой разницы.' },
+    { title: 'Общая сумма накоплений', tone: 'asset', main: tableMoney(metrics.assets), extra: ratePhrase() || 'Курс ещё не получен', tip: 'Текущая сумма активов. Доллары равны рублям, делённым на курс.' },
     { title: 'Доля расходов от дохода', tone: 'expense', main: shareText(metrics.expenses, metrics.income), extra: 'По текущим суммам таблиц', tip: 'Текущие расходы, делённые на текущий доход, отдельно по рублям и долларам.' },
     { title: 'Доля инвестиций от дохода', tone: 'asset', main: shareText(metrics.investments, metrics.income), extra: approxLine(metrics.investments), tip: 'Сумма статей расходов с отметкой «Инвестиция», делённая на доход.' }
   ]);
@@ -242,11 +280,9 @@ function totalsFor(section) {
 }
 
 function renderTotals() {
-  const target = displayCurrency();
-  const unit = target === 'USD' ? '$' : '₽';
   for (const section of SECTIONS) {
     const totals = totalsFor(section);
-    const approx = approximateTotal(totals, state.rate?.rubPerUsd, target);
+    refreshRowUsd(section);
     const foot = $(`foot-${section}`);
     foot.replaceChildren();
     const row = document.createElement('tr');
@@ -259,20 +295,31 @@ function renderTotals() {
     rub.textContent = formatNumber(totals.rub);
     const usd = document.createElement('td');
     usd.className = 'num';
-    usd.textContent = formatNumber(totals.usd);
+    usd.textContent = usdCellText(totals.rub);
     row.append(name, rub, usd, document.createElement('td'));
     const note = document.createElement('tr');
     note.className = 'approx-row';
     const cell = document.createElement('td');
     cell.colSpan = 4;
-    const other = target === 'USD' ? totals.rub : totals.usd;
-    cell.textContent = approx == null
-      ? 'Ориентировочная сумма недоступна: нет курса, чтобы перевести вторую валюту. Колонки не изменены.'
-      : other
-        ? `Ориентировочно ${formatNumber(approx)} ${unit} по курсу ЦБ. Исходные суммы в колонках не меняются.`
-        : `Ориентировочно ${formatNumber(approx)} ${unit}: вторая валюта пуста, пересчёт не понадобился.`;
+    const phrase = ratePhrase();
+    cell.textContent = phrase
+      ? `${phrase}. Столбец в долларах = сумма в рублях / курс.`
+      : 'Курс ещё не получен, поэтому столбец в долларах пуст. Рублёвые суммы не изменены.';
     note.append(cell);
     foot.append(row, note);
+  }
+}
+
+function refreshRowUsd(section) {
+  const rows = $(`rows-${section}`);
+  if (!rows) return;
+  for (const item of state.data.sections[section]) {
+    const cell = rows.querySelector(`tr[data-id="${CSS.escape(item.id)}"] .calc-usd`);
+    if (!cell) continue;
+    const amount = preview?.section === section && preview.id === item.id && preview.field === 'amountRub'
+      ? preview.value
+      : item.amountRub;
+    cell.textContent = usdCellText(amount);
   }
 }
 
@@ -324,7 +371,11 @@ function renderSection(section) {
     rub.append(amountInput('amountRub', item.amountRub, `Рубли, ${item.name}`));
     const usd = document.createElement('td');
     usd.className = 'num';
-    usd.append(amountInput('amountUsd', item.amountUsd, `Доллары, ${item.name}`));
+    const usdValue = document.createElement('span');
+    usdValue.className = 'calc-usd';
+    usdValue.textContent = usdCellText(item.amountRub);
+    usdValue.setAttribute('aria-label', `Доллары, ${item.name}`);
+    usd.append(usdValue);
     const action = document.createElement('td');
     action.className = 'act';
     const remove = document.createElement('button');
@@ -708,14 +759,18 @@ function renderRate() {
   const value = $('rate-value');
   const meta = $('rate-meta');
   const banner = $('rate-banner');
-  if (state.rateLoading) meta.textContent = 'Запрашиваем курс Банка России…';
+  if (state.rateLoading) meta.textContent = 'Запрашиваем курс…';
   if (!state.rate?.rubPerUsd) value.textContent = 'нет данных';
   else value.textContent = formatRate(state.rate.rubPerUsd);
   if (!state.rateLoading) {
     if (!state.rate?.rubPerUsd) meta.textContent = 'Курс ещё не получен';
     else {
       const parts = [];
-      if (state.rate.cbrDate) parts.push(`ЦБ ${formatDateTime(state.rate.cbrDate)}`);
+      const rateDate = state.rate.rateDate || state.rate.cbrDate;
+      if (rateDate) {
+        const label = /^\d{4}-\d{2}-\d{2}$/.test(rateDate) ? formatDate(rateDate) : formatDateTime(rateDate);
+        parts.push(`курс на ${label}`);
+      }
       if (state.rate.fetchedAt) parts.push(`получен ${formatDateTime(state.rate.fetchedAt)}`);
       meta.textContent = parts.join(' · ');
     }
@@ -727,8 +782,8 @@ function renderRate() {
   if (state.rateLoading) {
     banner.hidden = false;
     banner.textContent = state.rate?.rubPerUsd
-      ? 'Обновляем курс Банка России. Суммы в таблицах при этом не меняются.'
-      : 'Запрашиваем курс Банка России. Суммы в рублях и долларах уже сохранены отдельно и не изменятся.';
+      ? 'Обновляем курс. Суммы в таблицах при этом не меняются.'
+      : 'Запрашиваем курс. Суммы в рублях и долларах уже сохранены отдельно и не изменятся.';
     return;
   }
   if (failed && state.rate?.rubPerUsd) {
@@ -1234,7 +1289,7 @@ async function boot() {
   try {
     const stored = await loadState();
     if (!stored) {
-      state.data = createSeedState();
+      state.data = createEmptyState();
       await saveState(state.data);
       markSaved();
     } else {

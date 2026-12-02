@@ -41,7 +41,7 @@
             <strong id="rate-value">—</strong>
             <button type="button" id="rate-refresh" class="btn btn-ghost">Обновить курс</button>
           </div>
-          <p id="rate-meta" class="muted">Курс Банка России</p>
+          <p id="rate-meta" class="muted">Курс ещё не получен</p>
         </div>
         <div class="top-actions">
           <label class="currency-setting">Ориентир
@@ -65,7 +65,7 @@
       <main>
         <section id="view-overview" class="view">
           <div id="overview-kpis" class="kpi-grid"></div>
-          <p class="note">Прямая правка ячейки меняет текущий остаток и не создаёт запись в истории. Новая операция сама увеличивает или уменьшает выбранную категорию. Рубли и доллары хранятся в разных колонках и не переписываются при обновлении курса.</p>
+          <p class="note">Прямая правка рублёвой ячейки меняет остаток и не создаёт запись в истории. Столбец «Сумма в $» считается как рубли, делённые на текущий курс, и обновляется вместе с курсом.</p>
 
           <article class="card tone-expense">
             <header class="card-head">
@@ -93,7 +93,6 @@
             <form class="composer" data-composer="expenses" autocomplete="off">
               <input name="name" type="text" maxlength="80" placeholder="Новая статья" aria-label="Новая статья расходов" required>
               <input name="amountRub" type="text" inputmode="decimal" placeholder="Сумма в ₽" aria-label="Сумма новой статьи в рублях">
-              <input name="amountUsd" type="text" inputmode="decimal" placeholder="Сумма в $" aria-label="Сумма новой статьи в долларах">
               <button type="submit" class="btn btn-primary">Добавить</button>
             </form>
             <p class="form-error" id="error-expenses"></p>
@@ -126,7 +125,6 @@
               <form class="composer" data-composer="income" autocomplete="off">
                 <input name="name" type="text" maxlength="80" placeholder="Новый источник" aria-label="Новый источник дохода" required>
                 <input name="amountRub" type="text" inputmode="decimal" placeholder="Сумма в ₽" aria-label="Сумма нового дохода в рублях">
-                <input name="amountUsd" type="text" inputmode="decimal" placeholder="Сумма в $" aria-label="Сумма нового дохода в долларах">
                 <button type="submit" class="btn btn-primary">Добавить</button>
               </form>
               <p class="form-error" id="error-income"></p>
@@ -158,7 +156,6 @@
               <form class="composer" data-composer="assets" autocomplete="off">
                 <input name="name" type="text" maxlength="80" placeholder="Новый актив" aria-label="Новый актив" required>
                 <input name="amountRub" type="text" inputmode="decimal" placeholder="Сумма в ₽" aria-label="Сумма нового актива в рублях">
-                <input name="amountUsd" type="text" inputmode="decimal" placeholder="Сумма в $" aria-label="Сумма нового актива в долларах">
                 <button type="submit" class="btn btn-primary">Добавить</button>
               </form>
               <p class="form-error" id="error-assets"></p>
@@ -298,7 +295,7 @@
           <div class="data-grid">
             <article class="card">
               <h3>Валюта ориентира</h3>
-              <p>Колонки рублей и долларов не меняются. Ориентир только складывает их по текущему курсу для общей оценки.</p>
+              <p>Рублёвые суммы не меняются. Столбец в долларах в таблицах равен рублям, делённым на текущий курс.</p>
               <label class="currency-setting">Показывать ориентир
                 <select id="data-currency" aria-label="Валюта ориентира в настройках">
                   <option value="RUB">в рублях</option>
@@ -329,7 +326,7 @@
               <button type="button" id="reset-data" class="btn btn-danger">Удалить все данные</button>
             </article>
           </div>
-          <p class="note">Курс запрашивается у публичного зеркала Банка России: cbr-xml-daily.ru. Если сеть недоступна, кабинет продолжает работать с последним сохранённым курсом и не трогает ваши суммы.</p>
+          <p class="note">Курс доллара к рублю запрашивается у Frankfurter: api.frankfurter.dev. Если сеть недоступна, кабинет продолжает работать с последним сохранённым курсом и не трогает ваши суммы.</p>
         </section>
       </main>
     </div>

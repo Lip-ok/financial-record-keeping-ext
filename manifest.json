@@ -16,7 +16,7 @@
     "type": "module"
   },
   "permissions": ["storage", "alarms"],
-  "host_permissions": ["https://www.cbr-xml-daily.ru/*"],
+  "host_permissions": ["https://api.frankfurter.dev/*"],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

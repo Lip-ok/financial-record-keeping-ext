@@ -27,7 +27,7 @@ import {
   loadFreshRate,
   mergeRateFailure,
   needsRefresh,
-  parseCbrPayload
+  parseFrankfurterPayload
 } from '../src/lib/rate.js';
 
 function operation(overrides) {
@@ -191,17 +191,20 @@ test('период, график и поиск не считают перево�
   assert.equal(sorted[0].currency, 'USD');
 });
 
-test('курс из ответа ЦБ и ошибка сети не затирают прежний курс', async () => {
-  assert.deepEqual(parseCbrPayload({
-    Date: '2026-12-03T11:30:00+03:00',
-    Valute: { USD: { Nominal: 100, Value: 9250 } }
-  }), { rubPerUsd: 92.5, cbrDate: '2026-12-03T11:30:00+03:00' });
-  const previous = { rubPerUsd: 90, cbrDate: '2026-12-01T11:30:00+03:00', fetchedAt: '2026-12-01T08:00:00.000Z', lastError: null };
+test('курс из ответа Frankfurter и ошибка сети не затирают прежний курс', async () => {
+  assert.deepEqual(parseFrankfurterPayload({
+    date: '2026-12-02',
+    base: 'USD',
+    quote: 'RUB',
+    rate: 82.86
+  }), { rubPerUsd: 82.86, rateDate: '2026-12-02' });
+  assert.throws(() => parseFrankfurterPayload({ base: 'EUR', quote: 'USD', rate: 1.1 }), /доллара к рублю/);
+  const previous = { rubPerUsd: 90, rateDate: '2026-12-01', fetchedAt: '2026-12-01T08:00:00.000Z', lastError: null };
   const failed = await loadFreshRate(previous, async () => {
     throw Object.assign(new Error('offline'), { name: 'TypeError' });
   });
   assert.equal(failed.rubPerUsd, 90);
-  assert.equal(failed.cbrDate, previous.cbrDate);
+  assert.equal(failed.rateDate, previous.rateDate);
   assert.match(failed.lastError, /offline/);
   const timedOut = mergeRateFailure(previous, { name: 'AbortError' });
   assert.match(timedOut.lastError, /ожидания/);
@@ -209,10 +212,11 @@ test('курс из ответа ЦБ и ошибка сети не затира
   const fresh = await loadFreshRate(previous, async () => ({
     ok: true,
     async text() {
-      return JSON.stringify({ Date: '2026-12-03T11:30:00+03:00', Valute: { USD: { Nominal: 1, Value: 92.45 } } });
+      return JSON.stringify({ date: '2026-12-02', base: 'usd', quote: 'rub', rate: 82.845 });
     }
   }));
-  assert.equal(fresh.rubPerUsd, 92.45);
+  assert.equal(fresh.rubPerUsd, 82.845);
+  assert.equal(fresh.rateDate, '2026-12-02');
   assert.equal(fresh.lastError, null);
   assert.equal(needsRefresh(fresh, new Date(fresh.fetchedAt).getTime() + 1000), false);
   assert.equal(isRateStale(previous, new Date('2026-12-03T12:00:00.000Z').getTime()), true);
@@ -224,11 +228,15 @@ test('копия и CSV сохраняют суммы как есть и защ�
     amount: 1000,
     comment: '=cmd;'
   }));
-  const raw = serializeBackup(added.state, { rubPerUsd: 92.5, cbrDate: '2026-12-03', fetchedAt: '2026-12-03T00:00:00.000Z' });
+  const raw = serializeBackup(added.state, { rubPerUsd: 92.5, rateDate: '2026-12-03', fetchedAt: '2026-12-03T00:00:00.000Z' });
   const parsed = parseBackup(raw);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.state.sections.expenses.find((item) => item.id === 'exp-phone').amountRub, 2000);
   assert.equal(parsed.rate.rubPerUsd, 92.5);
+  assert.equal(parsed.rate.rateDate, '2026-12-03');
+  const legacy = parseBackup(raw.replace('"rateDate"', '"cbrDate"'));
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.rate.rateDate, '2026-12-03');
   assert.equal(parseBackup('{"format":"other"}').ok, false);
   const normalized = normalizeStoredState(parsed.state);
   assert.equal(normalized.ok, true);
@@ -236,7 +244,7 @@ test('копия и CSV сохраняют суммы как есть и защ�
   assert.equal(csv.charCodeAt(0), 0xfeff);
   assert.ok(csv.includes(';'));
   assert.ok(csv.includes(`'=cmd;`));
-  const report = reportToCsv(createSeedState(), { rubPerUsd: 90, cbrDate: '2026-12-03' });
+  const report = reportToCsv(createSeedState(), { rubPerUsd: 90, rateDate: '2026-12-03' });
   assert.ok(report.includes('146500,00'));
   assert.ok(report.includes('254000,00'));
   assert.ok(report.includes('204706,00'));

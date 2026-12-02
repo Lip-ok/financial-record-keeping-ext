@@ -10,7 +10,7 @@ export function serializeBackup(state, rate, now = new Date()) {
     rate: rate?.rubPerUsd
       ? {
           rubPerUsd: rate.rubPerUsd,
-          cbrDate: rate.cbrDate || null,
+          rateDate: rate.rateDate || rate.cbrDate || null,
           fetchedAt: rate.fetchedAt || null
         }
       : null
@@ -50,7 +50,9 @@ export function parseBackup(raw) {
     }
     rate = {
       rubPerUsd: parsedRate.value,
-      cbrDate: typeof data.rate.cbrDate === 'string' ? data.rate.cbrDate : null,
+      rateDate: typeof data.rate.rateDate === 'string'
+        ? data.rate.rateDate
+        : (typeof data.rate.cbrDate === 'string' ? data.rate.cbrDate : null),
       fetchedAt: typeof data.rate.fetchedAt === 'string' ? data.rate.fetchedAt : null,
       lastAttemptAt: typeof data.rate.fetchedAt === 'string' ? data.rate.fetchedAt : null,
       lastError: null

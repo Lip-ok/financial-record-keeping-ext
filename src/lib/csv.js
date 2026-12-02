@@ -75,6 +75,6 @@ export function reportToCsv(state, rate) {
   line('Разница', metrics.balance);
   line('Накопления', metrics.assets);
   line('Инвестиции', metrics.investments);
-  rows.push(['Курс USD/RUB', rate?.rubPerUsd == null ? '' : String(rate.rubPerUsd).replace('.', ','), 'Дата курса ЦБ', rate?.cbrDate || '', '']);
+  rows.push(['Курс USD/RUB', rate?.rubPerUsd == null ? '' : String(rate.rubPerUsd).replace('.', ','), 'Дата курса', rate?.rateDate || rate?.cbrDate || '', '']);
   return toCsv(rows);
 }

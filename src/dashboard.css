@@ -295,7 +295,7 @@ thead th { border-top: 0; }
 
 .composer {
   display: grid;
-  grid-template-columns: 1.4fr 0.8fr 0.8fr auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
   gap: 8px;
   padding: 12px 0 8px;
 }
